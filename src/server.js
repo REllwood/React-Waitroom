@@ -21,17 +21,29 @@ function safeFile(root, relativePath) {
   return candidate === root || candidate.startsWith(`${root}${sep}`) ? candidate : undefined;
 }
 
-const server = createServer(async (request, response) => {
+function requestedFile(request) {
   try {
     const url = new URL(request.url ?? "/", `http://${request.headers.host ?? host}`);
     const decodedPath = decodeURIComponent(url.pathname);
+    if (decodedPath.includes("\0")) {
+      return undefined;
+    }
     const sourceRequest = decodedPath.startsWith("/src/");
     const relativePath = sourceRequest
       ? decodedPath.slice("/src/".length)
       : decodedPath === "/"
         ? "index.html"
         : decodedPath.slice(1);
-    const filePath = safeFile(sourceRequest ? sourceRoot : publicRoot, relativePath);
+    return safeFile(sourceRequest ? sourceRoot : publicRoot, relativePath);
+  } catch {
+    // Malformed percent-encoding or an invalid Host header.
+    return undefined;
+  }
+}
+
+const server = createServer(async (request, response) => {
+  try {
+    const filePath = requestedFile(request);
     if (!filePath) {
       response.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
       response.end("Invalid path");
