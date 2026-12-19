@@ -40,7 +40,7 @@ v0.1. The scenario engine is framework-neutral and covered by tests, and the pan
 ## Development
 
 ```sh
-npm test        # engine tests
+npm test        # engine and server tests
 npm run check   # tests plus syntax checks
 ```
 
