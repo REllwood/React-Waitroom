@@ -16,6 +16,8 @@ const mediaTypes = {
   ".json": "application/json; charset=utf-8"
 };
 
+const missingFileCodes = new Set(["ENOENT", "EISDIR", "ENOTDIR"]);
+
 function safeFile(root, relativePath) {
   const candidate = resolve(root, `.${sep}${relativePath}`);
   return candidate === root || candidate.startsWith(`${root}${sep}`) ? candidate : undefined;
@@ -56,7 +58,8 @@ const server = createServer(async (request, response) => {
     });
     response.end(body);
   } catch (error) {
-    const status = error && typeof error === "object" && error.code === "ENOENT" ? 404 : 500;
+    const missing = error && typeof error === "object" && missingFileCodes.has(error.code);
+    const status = missing ? 404 : 500;
     response.writeHead(status, { "content-type": "text/plain; charset=utf-8" });
     response.end(status === 404 ? "Not found" : "Server error");
   }
