@@ -207,6 +207,14 @@ function renderSearchResults(result) {
 }
 
 function renderBooking(result) {
+  if (!result || typeof result.reference !== "string") {
+    elements.resultState.textContent = "Booking unconfirmed";
+    elements.results.replaceChildren(Object.assign(document.createElement("p"), {
+      className: "empty-copy",
+      textContent: "The booking response arrived without a confirmation reference. Try resetting or selecting another outcome."
+    }));
+    return;
+  }
   elements.resultState.textContent = "Booking confirmed";
   const message = document.createElement("p");
   message.className = "booking-confirmation";
