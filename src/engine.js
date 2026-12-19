@@ -25,10 +25,13 @@ function assertRecord(value, path) {
   }
 }
 
-function assertInteger(value, path, minimum = 0) {
-  if (!Number.isInteger(value) || value < minimum) {
+// The longest delay setTimeout can wait. Longer delays fire at once.
+const MAX_DELAY_MS = 2_147_483_647;
+
+function assertInteger(value, path, maximum, reason = "") {
+  if (!Number.isInteger(value) || value < 0 || value > maximum) {
     throw new WaitroomError(
-      `${path} must be an integer of at least ${minimum}`,
+      `${path} must be an integer from 0 to ${maximum}${reason}`,
       "INVALID_FIXTURE",
       { path }
     );
@@ -69,8 +72,13 @@ export function validateScenario(input, path = "scenario") {
 
   const delayMs = input.delayMs ?? 0;
   const jitterMs = input.jitterMs ?? 0;
-  assertInteger(delayMs, `${path}.delayMs`);
-  assertInteger(jitterMs, `${path}.jitterMs`);
+  assertInteger(delayMs, `${path}.delayMs`, MAX_DELAY_MS);
+  assertInteger(
+    jitterMs,
+    `${path}.jitterMs`,
+    MAX_DELAY_MS - delayMs,
+    `, so the total delay stays within ${MAX_DELAY_MS} ms`
+  );
 
   if (
     input.status !== undefined &&
