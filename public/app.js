@@ -90,7 +90,7 @@ function selectedScenario() {
     scenario.emptyValue = [];
   } else if (kind === "error") {
     scenario.status = 503;
-    scenario.message = "Simulated booking service failure";
+    scenario.message = `Simulated ${activeBoundaryId} service failure`;
   }
   return scenario;
 }
@@ -110,9 +110,18 @@ async function showLoading(label, operation) {
   try {
     return await operation();
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    setLoading(`Could not complete the action: ${message}`, false);
+    // A cancellation is not a failure. Whatever cancelled the request reports it.
+    if (!(error instanceof WaitroomError && error.code === "CANCELLED")) {
+      const message = error instanceof Error ? error.message : String(error);
+      setLoading(`Could not complete the action: ${message}`, false);
+    }
     throw error;
+  }
+}
+
+function cancelRunningRequest() {
+  if (runningBoundaryId && engine.cancel(runningBoundaryId)) {
+    setLoading("Request cancelled. Run it again when ready.", false);
   }
 }
 
@@ -132,11 +141,24 @@ function updateInterference() {
   elements.interference.dataset.active = "true";
 }
 
+const sliderLimits = new Map(
+  [elements.delay, elements.jitter].map((input) => [input, { max: input.max, step: input.step }])
+);
+
+// An imported fixture can hold delays above the slider maximum or between its steps.
+// Widen the slider for those, so the form shows the exact value and Apply keeps it.
+function showOnSlider(input, value) {
+  const { max, step } = sliderLimits.get(input);
+  input.max = String(Math.max(Number(max), value));
+  input.step = value % Number(step) === 0 ? step : "1";
+  input.value = String(value);
+}
+
 function syncFormToScenario() {
   const scenario = engine.getScenario(activeBoundaryId);
   elements.kind.value = scenario.kind;
-  elements.delay.value = String(scenario.delayMs);
-  elements.jitter.value = String(scenario.jitterMs);
+  showOnSlider(elements.delay, scenario.delayMs);
+  showOnSlider(elements.jitter, scenario.jitterMs);
   updateRangeLabels();
 }
 
@@ -148,6 +170,7 @@ function updateRangeLabels() {
 function renderTimeline() {
   if (events.length === 0) {
     elements.timeline.replaceChildren(Object.assign(document.createElement("li"), {
+      className: "timeline-empty",
       textContent: "No events recorded."
     }));
     return;
@@ -207,6 +230,14 @@ function renderSearchResults(result) {
 }
 
 function renderBooking(result) {
+  if (!result || typeof result.reference !== "string") {
+    elements.resultState.textContent = "Booking unconfirmed";
+    elements.results.replaceChildren(Object.assign(document.createElement("p"), {
+      className: "empty-copy",
+      textContent: "The booking response arrived without a confirmation reference. Try resetting or selecting another outcome."
+    }));
+    return;
+  }
   elements.resultState.textContent = "Booking confirmed";
   const message = document.createElement("p");
   message.className = "booking-confirmation";
@@ -278,11 +309,7 @@ elements.run.addEventListener("click", async () => {
   }
 });
 
-elements.cancel.addEventListener("click", () => {
-  if (runningBoundaryId) {
-    engine.cancel(runningBoundaryId);
-  }
-});
+elements.cancel.addEventListener("click", cancelRunningRequest);
 
 elements.reset.addEventListener("click", async () => {
   elements.reset.disabled = true;
@@ -338,9 +365,10 @@ elements.delay.addEventListener("input", updateRangeLabels);
 elements.jitter.addEventListener("input", updateRangeLabels);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && requestRunning) {
-    engine.cancel(runningBoundaryId);
+    cancelRunningRequest();
   }
-  if (event.key.toLowerCase() === "r" && event.altKey) {
+  // event.code as well, because Option+R on macOS reports the key as "®".
+  if (event.altKey && (event.code === "KeyR" || event.key?.toLowerCase() === "r")) {
     event.preventDefault();
     elements.reset.click();
   }

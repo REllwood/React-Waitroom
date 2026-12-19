@@ -153,3 +153,47 @@ test("synthetic failures do not execute the host operation", async () => {
   );
   assert.equal(called, false);
 });
+
+test("scenario validation checks keep on every scenario kind", () => {
+  for (const scenario of [
+    { kind: "latency", delayMs: 0, keep: 5 },
+    { kind: "latency", delayMs: 0, keep: "route" },
+    { kind: "empty", delayMs: 0, keep: [1] },
+    { kind: "partial", delayMs: 0 }
+  ]) {
+    assert.throws(
+      () => validateFixture({ version: 1, seed: "safe", scenarios: { search: scenario } }),
+      (error) => {
+        assert.equal(error.code, "INVALID_FIXTURE");
+        assert.equal(error.details.path, "fixture.scenarios.search.keep");
+        return true;
+      }
+    );
+  }
+});
+
+test("scenario validation rejects delays longer than a timer can wait", () => {
+  const longest = 2_147_483_647;
+  assert.equal(
+    validateFixture({
+      version: 1,
+      seed: "safe",
+      scenarios: { search: { kind: "latency", delayMs: longest } }
+    }).scenarios.search.delayMs,
+    longest
+  );
+  for (const [scenario, field] of [
+    [{ kind: "latency", delayMs: longest + 1 }, "delayMs"],
+    [{ kind: "latency", delayMs: 0, jitterMs: longest + 1 }, "jitterMs"],
+    [{ kind: "latency", delayMs: longest - 10, jitterMs: 11 }, "jitterMs"]
+  ]) {
+    assert.throws(
+      () => validateFixture({ version: 1, seed: "safe", scenarios: { search: scenario } }),
+      (error) => {
+        assert.equal(error.code, "INVALID_FIXTURE");
+        assert.equal(error.details.path, `fixture.scenarios.search.${field}`);
+        return true;
+      }
+    );
+  }
+});

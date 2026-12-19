@@ -16,25 +16,48 @@ const mediaTypes = {
   ".json": "application/json; charset=utf-8"
 };
 
+const missingFileCodes = new Set(["ENOENT", "EISDIR", "ENOTDIR", "ENAMETOOLONG"]);
+
 function safeFile(root, relativePath) {
   const candidate = resolve(root, `.${sep}${relativePath}`);
   return candidate === root || candidate.startsWith(`${root}${sep}`) ? candidate : undefined;
 }
 
-const server = createServer(async (request, response) => {
+// The page imports only the engine from src/. Nothing else there is served.
+const servedSourceFiles = new Set(["engine.js"]);
+
+function requestedFile(request) {
   try {
     const url = new URL(request.url ?? "/", `http://${request.headers.host ?? host}`);
     const decodedPath = decodeURIComponent(url.pathname);
-    const sourceRequest = decodedPath.startsWith("/src/");
-    const relativePath = sourceRequest
-      ? decodedPath.slice("/src/".length)
-      : decodedPath === "/"
-        ? "index.html"
-        : decodedPath.slice(1);
-    const filePath = safeFile(sourceRequest ? sourceRoot : publicRoot, relativePath);
+    if (decodedPath.includes("\0")) {
+      return { status: 400 };
+    }
+    if (decodedPath.startsWith("/src/")) {
+      const sourceFile = decodedPath.slice("/src/".length);
+      return servedSourceFiles.has(sourceFile)
+        ? { filePath: resolve(sourceRoot, sourceFile) }
+        : { status: 404 };
+    }
+    const filePath = safeFile(publicRoot, decodedPath === "/" ? "index.html" : decodedPath.slice(1));
+    return filePath ? { filePath } : { status: 400 };
+  } catch {
+    // Malformed percent-encoding or an invalid Host header.
+    return { status: 400 };
+  }
+}
+
+const server = createServer(async (request, response) => {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    response.writeHead(405, { allow: "GET, HEAD", "content-type": "text/plain; charset=utf-8" });
+    response.end("Method not allowed");
+    return;
+  }
+  try {
+    const { filePath, status } = requestedFile(request);
     if (!filePath) {
-      response.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
-      response.end("Invalid path");
+      response.writeHead(status, { "content-type": "text/plain; charset=utf-8" });
+      response.end(status === 404 ? "Not found" : "Invalid path");
       return;
     }
     const body = await readFile(filePath);
@@ -44,7 +67,8 @@ const server = createServer(async (request, response) => {
     });
     response.end(body);
   } catch (error) {
-    const status = error && typeof error === "object" && error.code === "ENOENT" ? 404 : 500;
+    const missing = error && typeof error === "object" && missingFileCodes.has(error.code);
+    const status = missing ? 404 : 500;
     response.writeHead(status, { "content-type": "text/plain; charset=utf-8" });
     response.end(status === 404 ? "Not found" : "Server error");
   }
