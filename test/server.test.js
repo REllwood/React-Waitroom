@@ -60,8 +60,8 @@ test("an invalid Host header returns 400 rather than a server error", async () =
   assert.equal(await statusFor("/", { host: "bad host" }), 400);
 });
 
-test("directory and file-as-folder paths return 404 rather than a server error", async () => {
-  for (const path of ["/src/", "/index.html/extra", "/src/engine.js/extra"]) {
+test("directory, file-as-folder and overlong paths return 404 rather than a server error", async () => {
+  for (const path of ["/src/", "/index.html/extra", "/src/engine.js/extra", `/${"a".repeat(300)}`]) {
     assert.equal(await statusFor(path), 404, path);
   }
 });

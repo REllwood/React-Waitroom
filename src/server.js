@@ -16,7 +16,7 @@ const mediaTypes = {
   ".json": "application/json; charset=utf-8"
 };
 
-const missingFileCodes = new Set(["ENOENT", "EISDIR", "ENOTDIR"]);
+const missingFileCodes = new Set(["ENOENT", "EISDIR", "ENOTDIR", "ENAMETOOLONG"]);
 
 function safeFile(root, relativePath) {
   const candidate = resolve(root, `.${sep}${relativePath}`);
