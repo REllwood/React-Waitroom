@@ -348,7 +348,8 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && requestRunning) {
     engine.cancel(runningBoundaryId);
   }
-  if (event.key.toLowerCase() === "r" && event.altKey) {
+  // event.code, because Option+R on macOS reports the key as "®".
+  if (event.code === "KeyR" && event.altKey) {
     event.preventDefault();
     elements.reset.click();
   }
