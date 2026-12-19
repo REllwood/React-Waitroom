@@ -141,11 +141,24 @@ function updateInterference() {
   elements.interference.dataset.active = "true";
 }
 
+const sliderLimits = new Map(
+  [elements.delay, elements.jitter].map((input) => [input, { max: input.max, step: input.step }])
+);
+
+// An imported fixture can hold delays above the slider maximum or between its steps.
+// Widen the slider for those, so the form shows the exact value and Apply keeps it.
+function showOnSlider(input, value) {
+  const { max, step } = sliderLimits.get(input);
+  input.max = String(Math.max(Number(max), value));
+  input.step = value % Number(step) === 0 ? step : "1";
+  input.value = String(value);
+}
+
 function syncFormToScenario() {
   const scenario = engine.getScenario(activeBoundaryId);
   elements.kind.value = scenario.kind;
-  elements.delay.value = String(scenario.delayMs);
-  elements.jitter.value = String(scenario.jitterMs);
+  showOnSlider(elements.delay, scenario.delayMs);
+  showOnSlider(elements.jitter, scenario.jitterMs);
   updateRangeLabels();
 }
 
