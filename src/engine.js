@@ -86,7 +86,7 @@ export function validateScenario(input, path = "scenario") {
     );
   }
 
-  if (input.kind === "partial") {
+  if (input.kind === "partial" || input.keep !== undefined) {
     if (!Array.isArray(input.keep) || input.keep.some((key) => typeof key !== "string")) {
       throw new WaitroomError(
         `${path}.keep must be an array of property names`,

@@ -153,3 +153,21 @@ test("synthetic failures do not execute the host operation", async () => {
   );
   assert.equal(called, false);
 });
+
+test("scenario validation checks keep on every scenario kind", () => {
+  for (const scenario of [
+    { kind: "latency", delayMs: 0, keep: 5 },
+    { kind: "latency", delayMs: 0, keep: "route" },
+    { kind: "empty", delayMs: 0, keep: [1] },
+    { kind: "partial", delayMs: 0 }
+  ]) {
+    assert.throws(
+      () => validateFixture({ version: 1, seed: "safe", scenarios: { search: scenario } }),
+      (error) => {
+        assert.equal(error.code, "INVALID_FIXTURE");
+        assert.equal(error.details.path, "fixture.scenarios.search.keep");
+        return true;
+      }
+    );
+  }
+});
