@@ -90,7 +90,7 @@ function selectedScenario() {
     scenario.emptyValue = [];
   } else if (kind === "error") {
     scenario.status = 503;
-    scenario.message = "Simulated booking service failure";
+    scenario.message = `Simulated ${activeBoundaryId} service failure`;
   }
   return scenario;
 }
