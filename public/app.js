@@ -110,9 +110,18 @@ async function showLoading(label, operation) {
   try {
     return await operation();
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    setLoading(`Could not complete the action: ${message}`, false);
+    // A cancellation is not a failure. Whatever cancelled the request reports it.
+    if (!(error instanceof WaitroomError && error.code === "CANCELLED")) {
+      const message = error instanceof Error ? error.message : String(error);
+      setLoading(`Could not complete the action: ${message}`, false);
+    }
     throw error;
+  }
+}
+
+function cancelRunningRequest() {
+  if (runningBoundaryId && engine.cancel(runningBoundaryId)) {
+    setLoading("Request cancelled. Run it again when ready.", false);
   }
 }
 
@@ -286,11 +295,7 @@ elements.run.addEventListener("click", async () => {
   }
 });
 
-elements.cancel.addEventListener("click", () => {
-  if (runningBoundaryId) {
-    engine.cancel(runningBoundaryId);
-  }
-});
+elements.cancel.addEventListener("click", cancelRunningRequest);
 
 elements.reset.addEventListener("click", async () => {
   elements.reset.disabled = true;
@@ -346,7 +351,7 @@ elements.delay.addEventListener("input", updateRangeLabels);
 elements.jitter.addEventListener("input", updateRangeLabels);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && requestRunning) {
-    engine.cancel(runningBoundaryId);
+    cancelRunningRequest();
   }
   // event.code, because Option+R on macOS reports the key as "®".
   if (event.code === "KeyR" && event.altKey) {
