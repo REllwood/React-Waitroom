@@ -65,3 +65,10 @@ test("directory, file-as-folder and overlong paths return 404 rather than a serv
     assert.equal(await statusFor(path), 404, path);
   }
 });
+
+test("only the engine module is served from src", async () => {
+  assert.equal(await statusFor("/src/engine.js"), 200);
+  for (const path of ["/src/server.js", "/src/missing.js", "/src/%73erver.js"]) {
+    assert.equal(await statusFor(path), 404, path);
+  }
+});

@@ -23,32 +23,36 @@ function safeFile(root, relativePath) {
   return candidate === root || candidate.startsWith(`${root}${sep}`) ? candidate : undefined;
 }
 
+// The page imports only the engine from src/. Nothing else there is served.
+const servedSourceFiles = new Set(["engine.js"]);
+
 function requestedFile(request) {
   try {
     const url = new URL(request.url ?? "/", `http://${request.headers.host ?? host}`);
     const decodedPath = decodeURIComponent(url.pathname);
     if (decodedPath.includes("\0")) {
-      return undefined;
+      return { status: 400 };
     }
-    const sourceRequest = decodedPath.startsWith("/src/");
-    const relativePath = sourceRequest
-      ? decodedPath.slice("/src/".length)
-      : decodedPath === "/"
-        ? "index.html"
-        : decodedPath.slice(1);
-    return safeFile(sourceRequest ? sourceRoot : publicRoot, relativePath);
+    if (decodedPath.startsWith("/src/")) {
+      const sourceFile = decodedPath.slice("/src/".length);
+      return servedSourceFiles.has(sourceFile)
+        ? { filePath: resolve(sourceRoot, sourceFile) }
+        : { status: 404 };
+    }
+    const filePath = safeFile(publicRoot, decodedPath === "/" ? "index.html" : decodedPath.slice(1));
+    return filePath ? { filePath } : { status: 400 };
   } catch {
     // Malformed percent-encoding or an invalid Host header.
-    return undefined;
+    return { status: 400 };
   }
 }
 
 const server = createServer(async (request, response) => {
   try {
-    const filePath = requestedFile(request);
+    const { filePath, status } = requestedFile(request);
     if (!filePath) {
-      response.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
-      response.end("Invalid path");
+      response.writeHead(status, { "content-type": "text/plain; charset=utf-8" });
+      response.end(status === 404 ? "Not found" : "Invalid path");
       return;
     }
     const body = await readFile(filePath);
