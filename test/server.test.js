@@ -32,15 +32,19 @@ after(() => {
   server?.kill();
 });
 
-function statusFor(path, headers = {}) {
+function responseFor(path, { method = "GET", headers = {} } = {}) {
   return new Promise((resolve, reject) => {
-    const outgoing = request({ host: "127.0.0.1", port, path, headers }, (response) => {
+    const outgoing = request({ host: "127.0.0.1", port, path, method, headers }, (response) => {
       response.resume();
-      response.on("end", () => resolve(response.statusCode));
+      response.on("end", () => resolve(response));
     });
     outgoing.on("error", reject);
     outgoing.end();
   });
+}
+
+async function statusFor(path, headers = {}) {
+  return (await responseFor(path, { headers })).statusCode;
 }
 
 test("the server serves the panel and the engine module", async () => {
@@ -70,5 +74,14 @@ test("only the engine module is served from src", async () => {
   assert.equal(await statusFor("/src/engine.js"), 200);
   for (const path of ["/src/server.js", "/src/missing.js", "/src/%73erver.js"]) {
     assert.equal(await statusFor(path), 404, path);
+  }
+});
+
+test("methods other than GET and HEAD return 405 with an Allow header", async () => {
+  assert.equal((await responseFor("/", { method: "HEAD" })).statusCode, 200);
+  for (const method of ["POST", "PUT", "DELETE", "OPTIONS"]) {
+    const response = await responseFor("/", { method });
+    assert.equal(response.statusCode, 405, method);
+    assert.equal(response.headers.allow, "GET, HEAD", method);
   }
 });

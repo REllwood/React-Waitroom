@@ -48,6 +48,11 @@ function requestedFile(request) {
 }
 
 const server = createServer(async (request, response) => {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    response.writeHead(405, { allow: "GET, HEAD", "content-type": "text/plain; charset=utf-8" });
+    response.end("Method not allowed");
+    return;
+  }
   try {
     const { filePath, status } = requestedFile(request);
     if (!filePath) {
