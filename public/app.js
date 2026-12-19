@@ -170,6 +170,7 @@ function updateRangeLabels() {
 function renderTimeline() {
   if (events.length === 0) {
     elements.timeline.replaceChildren(Object.assign(document.createElement("li"), {
+      className: "timeline-empty",
       textContent: "No events recorded."
     }));
     return;

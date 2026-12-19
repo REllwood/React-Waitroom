@@ -339,6 +339,10 @@ output {
   padding: 0.55rem 0;
 }
 
+.timeline-list .timeline-empty {
+  display: block;
+}
+
 .timeline-list time,
 .timeline-list small {
   color: #53605e;
